@@ -1,0 +1,60 @@
+
+name: Extract ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          z = Path("idrishis-word.zip")
+          if not z.exists():
+              raise FileNotFoundError("ZIP file not found!")
+
+          with zipfile.ZipFile(z) as archive:
+              files = [n for n in archive.namelist()
+                       if not n.endswith("/")]
+
+              roots = {n.split("/")[0] for n in files}
+
+              flatten = (
+                  len(roots) == 1 and
+                  all("/" in n for n in files)
+              )
+
+              for name in files:
+                  parts = Path(name).parts
+                  if flatten:
+                      parts = parts[1:]
+
+                  if not parts:
+                      continue
+
+                  target = Path(*parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(archive.read(name))
+
+          print("ZIP extraction completed!")
+          PY
+
+      - name: Commit Extracted Files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract Idrishis Word ZIP" || echo "No changes"
+          git push
